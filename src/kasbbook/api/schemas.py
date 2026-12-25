@@ -123,6 +123,23 @@ class DeletionPreviewResponse(Model):
     blocked: bool
 
 
+class ResetAccountRequest(Model):
+    # As for closing: proof it is really them, when there is a password to prove it with.
+    password: Optional[str] = Field(default=None, max_length=200)
+
+
+class PassedOnBook(Model):
+    name: str
+    # The member who becomes its owner.
+    to: str
+
+
+class ResetPreviewResponse(Model):
+    books_to_delete: List[str]
+    books_to_pass_on: List[PassedOnBook]
+    books_to_leave: List[str]
+
+
 class SessionResponse(Model):
     id: uuid.UUID
     created_at: datetime

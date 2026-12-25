@@ -5750,6 +5750,24 @@
         "title": "OverviewResponse",
         "type": "object"
       },
+      "PassedOnBook": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "to": {
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "to"
+        ],
+        "title": "PassedOnBook",
+        "type": "object"
+      },
       "PasswordRequest": {
         "properties": {
           "current_password": {
@@ -7336,6 +7354,24 @@
         "title": "RegisterRequest",
         "type": "object"
       },
+      "ResetAccountRequest": {
+        "properties": {
+          "password": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          }
+        },
+        "title": "ResetAccountRequest",
+        "type": "object"
+      },
       "ResetCodeResponse": {
         "properties": {
           "sent_to": {
@@ -7347,6 +7383,38 @@
           "sent_to"
         ],
         "title": "ResetCodeResponse",
+        "type": "object"
+      },
+      "ResetPreviewResponse": {
+        "properties": {
+          "books_to_delete": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Books To Delete",
+            "type": "array"
+          },
+          "books_to_leave": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Books To Leave",
+            "type": "array"
+          },
+          "books_to_pass_on": {
+            "items": {
+              "$ref": "#/components/schemas/PassedOnBook"
+            },
+            "title": "Books To Pass On",
+            "type": "array"
+          }
+        },
+        "required": [
+          "books_to_delete",
+          "books_to_pass_on",
+          "books_to_leave"
+        ],
+        "title": "ResetPreviewResponse",
         "type": "object"
       },
       "ScopePoint": {
@@ -10099,6 +10167,148 @@
           }
         },
         "summary": "Send Password Reset Code",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/me/reset": {
+      "post": {
+        "description": "Empty the account and start again with one personal book. There is no undo.\n\nThe account stays: name, sign-in, messengers, keys and open sessions. Books nobody else is on are\ndestroyed. Books shared with others stay for them and are only left; one this person owns passes to\na member first — `GET /auth/me/reset-preview` names who.",
+        "operationId": "auth_reset_account",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Account",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/me/reset-preview": {
+      "get": {
+        "description": "What emptying this account would destroy, who takes over a shared book, and what is only left.",
+        "operationId": "auth_reset_preview",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResetPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Preview",
         "tags": [
           "auth"
         ]

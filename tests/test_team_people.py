@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -283,11 +283,14 @@ async def test_removing_a_member_ends_their_share_and_they_leave_the_next_calcul
     again = (await api.post(f"/api/v1/books/{book}/periods/{period['id']}/calculate", headers=headers)).json()
     assert {s["user_id"] for s in again} == {gone["user_id"], stays["user_id"]}
 
-    # A month after he left does not.
+    # A stretch after he left does not. He leaves on the day the test runs, so the stretch is counted from
+    # that day: a fixed month was "after" only until the calendar reached it.
+    after = date.today() + timedelta(days=2)
     await api.post(f"/api/v1/books/{book}/transactions", headers=headers, json={
-        "flow": "income", "category": "فروش", "amount": "1000000", "occurred_on": "2026-11-20"})
+        "flow": "income", "category": "فروش", "amount": "1000000", "occurred_on": after.isoformat()})
     later = (await api.post(f"/api/v1/books/{book}/periods", headers=headers, json={
-        "label": "آبان", "starts_on": "2026-11-01", "ends_on": "2026-11-30"})).json()
+        "label": "بعد از رفتن", "starts_on": after.isoformat(),
+        "ends_on": (after + timedelta(days=29)).isoformat()})).json()
     slips = (await api.post(f"/api/v1/books/{book}/periods/{later['id']}/calculate", headers=headers)).json()
     assert {s["user_id"] for s in slips} == {stays["user_id"]}
 

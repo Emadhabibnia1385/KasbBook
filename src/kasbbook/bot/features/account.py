@@ -108,6 +108,14 @@ class AccountFeature(Feature):
             await self.ctx.state.set(key, {"flow": "account", "field": "close"})
             return screens.ask_close_word()
 
+        if action == "reset":
+            await self.ctx.state.clear(key)
+            return screens.confirm_reset(await self.ctx.identity.reset_preview(user.id))
+
+        if action == "resetok":
+            await self.ctx.state.set(key, {"flow": "account", "field": "reset"})
+            return screens.ask_reset_word()
+
         if action == "api":
             await self.ctx.state.clear(key)
             return screens.api_panel(
@@ -191,6 +199,12 @@ class AccountFeature(Feature):
                 # Nothing below may touch `user` again: the row is either gone
                 # or stripped of everything that identified it.
                 return screens.account_closed(removed)
+            elif field == "reset":
+                await self.ctx.state.clear(key)
+                if text.strip() != screens.RESET_WORD:
+                    return await self._account_panel(user)
+                await self.ctx.identity.reset_account(user.id)
+                return screens.account_reset()
             elif field == "password_new":
                 await self.ctx.identity.set_password(
                     user.id, text, current_password=draft.get("current")

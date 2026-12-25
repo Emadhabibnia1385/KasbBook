@@ -13,6 +13,7 @@ import { DigestForm } from "./DigestForm";
 import { LoginDetails } from "./LoginDetails";
 import { Messengers } from "./Messengers";
 import { ProfileForm } from "./ProfileForm";
+import { ResetData } from "./ResetData";
 import { Sessions } from "./Sessions";
 
 /** Putting the app on the home screen: why, how, and the button where the browser allows one. */
@@ -84,7 +85,7 @@ export function Account() {
 								<SectionCard title={t.acct.sessions}>
 									<Sessions />
 								</SectionCard>
-								{/* Install and sign-out share one column beside the devices, so neither leaves a hole under the shorter card. */}
+								{/* Install, sign-out and reset share one column beside the devices, so neither leaves a hole under the shorter card. */}
 								<div className="flex flex-col gap-5">
 									<InstallCard />
 									<SectionCard title={t.acct.signOutTitle}>
@@ -102,6 +103,11 @@ export function Account() {
 											</Button>
 										</div>
 									</SectionCard>
+									{user && !user.is_demo ? (
+										<SectionCard title={t.acct.resetTitle}>
+											<ResetData user={user} />
+										</SectionCard>
+									) : null}
 								</div>
 							</div>
 						),

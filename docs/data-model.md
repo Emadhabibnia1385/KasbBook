@@ -326,6 +326,24 @@ at it, the row is deleted outright.
 
 Both paths free the messenger, so somebody who closes an account and comes back
 starts genuinely fresh.
+
+### Resetting
+
+A reset (`identity/reset.py`) empties the account without closing it: name,
+sign-in, messengers, API keys, sessions and time zone stay, and the person gets
+the one personal book a new account has, in the currency and calendar of their
+first personal book.
+
+- **Books nobody else is on** are destroyed, with their activity log. A
+  colleague added by name only does not count as somebody else.
+- **Books shared with others** are left: the membership is switched off and the
+  share ends, and everything recorded there stays.
+- **A shared book this person owns** passes first to the member with the highest
+  role, the earliest to join among equals. The preview names who.
+- **Bank accounts** are deleted, except one a remaining book still has linked.
+  That one is part of the book's ledger, so it moves to a nameless account
+  nobody can sign in to. It does not go to the book's new owner, because an
+  account's owner sees every book the account serves.
 # Managed categories and consent records
 
 Migration `ddf5ddf99303` adds nullable `transactions.last_edited_by_id` and

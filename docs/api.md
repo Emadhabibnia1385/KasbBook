@@ -142,6 +142,16 @@ blocks it. There is no id to pass: a token can only close its own account.
 
 | | |
 |---|---|
+| `GET /auth/me/reset-preview` | the books a reset would destroy, pass on (and to whom) and only leave |
+| `POST /auth/me/reset` | empties the account and starts it again with one personal book — irreversible |
+
+A reset keeps the account and its sessions. It takes the `password` when the
+account has one; a wrong one is a 422, not a 401, because the session is fine.
+Unlike closing, a shared book does not block it: see
+[data-model.md](./data-model.md#resetting).
+
+| | |
+|---|---|
 | `POST /auth/logout` | ends this session |
 | `POST /auth/logout-everywhere` | ends all of them |
 | `GET /auth/sessions` | where this account is signed in |

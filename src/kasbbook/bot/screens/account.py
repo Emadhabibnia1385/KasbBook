@@ -120,7 +120,8 @@ def account_panel(user, identities: Iterable[Identity], current: Provider) -> Sc
                 data="acc:pw")],
         [Button("🖥 نشست‌های فعال", data="acc:sessions"),
          Button("🔌 API", data="acc:api")],
-        [Button("🗑 حذف حساب", data="acc:close")],
+        [Button("♻️ ریست داده‌ها", data="acc:reset"),
+         Button("🗑 حذف حساب", data="acc:close")],
         [Button("🔐 ورود به حساب دیگر", data="acc:login")],
         [Button("👥 دعوت‌های تیمی", data="iv:inbox")],
         # Home really is this screen's parent: it hangs off the main menu.
@@ -355,6 +356,50 @@ def account_closed(removed: bool) -> Screen:
             "تو وصل نیستند."
         )
     return rtl("👋 " + text), [[Button("شروع دوباره", data="acc:create")]]
+
+
+RESET_WORD = "ریست"
+
+
+def confirm_reset(preview) -> Screen:
+    """Name every book and what becomes of it before asking anyone to agree."""
+    lines = ["♻️ ریست داده‌ها", ""]
+    if preview.books_to_delete:
+        lines.append("این دفترها با همهٔ تراکنش‌هایشان پاک می‌شوند:")
+        lines += [f"  • {name}" for name in preview.books_to_delete]
+        lines.append("")
+    if preview.books_to_pass_on:
+        lines.append("این دفترها عضو دیگری هم دارند؛ برای او می‌مانند و مالکشان عوض می‌شود:")
+        lines += [f"  • {name} ← {to}" for name, to in preview.books_to_pass_on]
+        lines.append("")
+    if preview.books_to_leave:
+        lines.append("از این دفترها فقط خودت بیرون می‌آیی:")
+        lines += [f"  • {name}" for name in preview.books_to_leave]
+        lines.append("")
+    lines += [
+        "حساب‌های بانکی‌ات هم پاک می‌شوند. آنچه در دفترهای مشترک ثبت کرده‌ای همان‌جا می‌ماند.",
+        "",
+        "خود حساب می‌ماند: نام، راه ورود و پیام‌رسان‌ها. بعدش یک دفتر شخصی خالی داری.",
+        "",
+        "این کار برگشت ندارد.",
+    ]
+    return rtl("\n".join(lines)), [
+        [Button("♻️ می‌دانم، ریست کن", data="acc:resetok")],
+        cancel_row("acc:panel"),
+    ]
+
+
+def ask_reset_word() -> Screen:
+    return rtl(
+        f"برای تأیید نهایی کلمهٔ «{RESET_WORD}» را بنویس.\n\n"
+        "هر چیز دیگری بنویسی، انصراف حساب می‌شود."
+    ), [cancel_row("acc:panel")]
+
+
+def account_reset() -> Screen:
+    return rtl(
+        "✅ همه‌چیز از صفر شروع شد.\n\nیک دفتر شخصی خالی داری و راه ورودت همان است."
+    ), [home_row()]
 
 
 def identity_list(identities: Iterable[Identity], current: Provider) -> Screen:

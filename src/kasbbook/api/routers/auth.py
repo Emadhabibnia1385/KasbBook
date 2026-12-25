@@ -37,11 +37,14 @@ from ..schemas import (
     ApiKeyResponse,
     CloseAccountRequest,
     LoginRequest,
+    PassedOnBook,
     PasswordRequest,
     ProfileRequest,
     RefreshRequest,
     RegisterRequest,
+    ResetAccountRequest,
     ResetCodeResponse,
+    ResetPreviewResponse,
     SessionResponse,
     TokenResponse,
     UsernameRequest,
@@ -273,6 +276,7 @@ async def set_username(
 
 RESET_CODE_LIMIT, RESET_CODE_WINDOW = 3, 600
 RESET_TRY_LIMIT = 10
+EMPTY_TRY_LIMIT, EMPTY_TRY_WINDOW = 10, 600
 
 
 async def _send_code(request: Request, settings, identity, text: str, buttons) -> None:
@@ -381,6 +385,36 @@ async def close_account(
             raise AuthError("the password does not match")
 
     await identity.delete_account(user.id)
+
+
+@router.get("/me/reset-preview", response_model=ResetPreviewResponse)
+async def reset_preview(user: Person, session: SessionDep) -> ResetPreviewResponse:
+    """What emptying this account would destroy, who takes over a shared book, and what is only left."""
+    preview = await IdentityService(session).reset_preview(user.id)
+    return ResetPreviewResponse(
+        books_to_delete=preview.books_to_delete,
+        books_to_pass_on=[PassedOnBook(name=name, to=to) for name, to in preview.books_to_pass_on],
+        books_to_leave=preview.books_to_leave,
+    )
+
+
+@router.post("/me/reset", response_model=UserResponse)
+async def reset_account(
+    body: ResetAccountRequest, user: Person, session: SessionDep, limiter: LimiterDep
+) -> UserResponse:
+    """Empty the account and start again with one personal book. There is no undo.
+
+    The account stays: name, sign-in, messengers, keys and open sessions. Books nobody else is on are
+    destroyed. Books shared with others stay for them and are only left; one this person owns passes to
+    a member first — `GET /auth/me/reset-preview` names who.
+    """
+    if user.password_hash:
+        # The password is guessable in principle, so tries are counted like login attempts.
+        await _enforce(limiter, f"reset:{user.id}", EMPTY_TRY_LIMIT, EMPTY_TRY_WINDOW)
+        if not body.password or not verify_password(body.password, user.password_hash):
+            # Not a 401: the session is fine, and a client would answer one by signing out.
+            raise ValidationError("رمز درست نیست")
+    return UserResponse.model_validate(await IdentityService(session).reset_account(user.id))
 
 
 # ------------------------------------------------------------- api keys

@@ -12,7 +12,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import timedelta
 from zoneinfo import ZoneInfo
-from typing import List, Optional, Sequence
+from typing import List, Optional, Sequence, Tuple
 
 from email_validator import EmailNotValidError, validate_email
 from sqlalchemy import delete, func, select
@@ -40,6 +40,8 @@ from ...shared.parsing import to_ascii_digits
 from ...shared.regions import region_for_zone
 from .merge import MergePreview, merge_accounts
 from .merge import preview as merge_preview
+from .reset import ResetPreview, empty_account
+from .reset import preview as reset_preview
 from .models import (
     DEMO_USERNAME,
     MESSENGERS,
@@ -70,6 +72,7 @@ LAST_SEEN_EVERY_SECONDS = 60
 GUEST_NAME = "مهمان"
 GUEST_LIFETIME_HOURS = 24
 DEMO_REFUSAL = "این حساب دمو برای همه است و بسته نمی‌شود"
+DEMO_RESET_REFUSAL = "این حساب دمو برای همه است و ریست نمی‌شود"
 GUEST_REFUSAL = "حساب مهمان ذخیره نمی‌شود؛ برای نگه‌داشتن اطلاعات با تلگرام یا نام کاربری وارد شو"
 
 USERNAME_PATTERN = re.compile(r"^[a-z][a-z0-9_.]{2,31}$")
@@ -158,8 +161,13 @@ class IdentityService:
         for user_id in old:
             await self.delete_account(user_id)
 
-    async def ensure_default_book(self, user_id: uuid.UUID) -> None:
-        """Give an account with no book its personal one; leave any other alone."""
+    async def ensure_default_book(
+        self, user_id: uuid.UUID, *, units: Optional[Tuple[str, str]] = None
+    ) -> None:
+        """Give an account with no book its personal one; leave any other alone.
+
+        `units` is the currency and the calendar to keep it in, for someone who has already chosen.
+        """
         # Imported here: the book service reads the identity models, so a top-level import loops.
         from ..books.models import BookType
         from ..books.service import BookService
@@ -167,10 +175,13 @@ class IdentityService:
         books = BookService(self.session)
         if await books.books_for_user(user_id):
             return
-        # The money and the calendar of wherever this person's time zone says they are.
-        region = region_for_zone((await self.get_user(user_id)).timezone)
+        if units is None:
+            # The money and the calendar of wherever this person's time zone says they are.
+            region = region_for_zone((await self.get_user(user_id)).timezone)
+            units = region.currency, region.calendar
+        currency, calendar = units
         await books.create_book(
-            user_id, DEFAULT_BOOK_NAME, BookType.PERSONAL, region.currency, calendar=region.calendar
+            user_id, DEFAULT_BOOK_NAME, BookType.PERSONAL, currency, calendar=calendar
         )
 
     async def adopt_region(self, user_id: uuid.UUID) -> None:
@@ -641,6 +652,29 @@ class IdentityService:
         await self.session.delete(user)
         await self.session.flush()
         return True
+
+    # ------------------------------------------------------------ resetting
+    async def reset_preview(self, user_id: uuid.UUID) -> ResetPreview:
+        """What `reset_account` would destroy, pass on and leave, by name."""
+        return await reset_preview(self.session, user_id)
+
+    async def reset_account(self, user_id: uuid.UUID) -> "User":
+        """Empty the account and start it again with one personal book; the way in stays (see `reset`)."""
+        # Held for the whole of it, so a second press waits and then finds only the fresh book.
+        # `key_share` lets a transaction being recorded right now finish: it only refers to this row.
+        user = await self.session.scalar(
+            select(User).where(User.id == user_id).with_for_update(key_share=True)
+        )
+        if user is None:
+            raise NotFound(f"user {user_id}")
+        if user.is_demo:
+            raise ValidationError(DEMO_RESET_REFUSAL)
+        colleagues = await self._release_demo_members(user_id) if user.is_guest else []
+        units = await empty_account(self.session, user, ANONYMISED_NAME)
+        for member_id in colleagues:
+            await self._delete_account(member_id)
+        await self.ensure_default_book(user_id, units=units)
+        return user
 
     # ----------------------------------------------------------- identities
     async def find_identity(self, provider: Provider, external_id: str) -> Optional[Identity]:

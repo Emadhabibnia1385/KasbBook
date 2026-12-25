@@ -45,7 +45,9 @@ import type {
 	ProfileRequest,
 	RefreshRequest,
 	RegisterRequest,
+	ResetAccountRequest,
 	ResetCodeResponse,
+	ResetPreviewResponse,
 	SessionResponse,
 	StartLoginResponse,
 	TokenResponse,
@@ -1529,6 +1531,232 @@ export const useAuthSendPasswordResetCode = <
 > => {
 	return useMutation(getAuthSendPasswordResetCodeMutationOptions(options), queryClient);
 };
+export const getAuthResetAccountUrl = () => {
+	return `/api/v1/auth/me/reset`;
+};
+
+/**
+ * Empty the account and start again with one personal book. There is no undo.
+ *
+ * The account stays: name, sign-in, messengers, keys and open sessions. Books nobody else is on are
+ * destroyed. Books shared with others stay for them and are only left; one this person owns passes to
+ * a member first — `GET /auth/me/reset-preview` names who.
+ * @summary Reset Account
+ */
+export const authResetAccount = async (
+	resetAccountRequest: ResetAccountRequest,
+	options?: Parameters<typeof apiFetch>[1],
+): Promise<UserResponse> => {
+	const getHeaders = (
+		h?: NonNullable<RequestInit["headers"]>,
+	): Record<string, string | readonly string[]> => {
+		if (!h) return {};
+		if (h instanceof Headers) return Object.fromEntries(h.entries());
+		if (Symbol.iterator in h) {
+			return Object.fromEntries(
+				Array.from(
+					h as Iterable<Iterable<string>>,
+					(entry) => Array.from(entry) as [string, string],
+				),
+			);
+		}
+		const headers: Record<string, string | readonly string[]> = {};
+		for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+			if (value !== undefined) headers[name] = value;
+		}
+		return headers;
+	};
+	return apiFetch<UserResponse>(getAuthResetAccountUrl(), {
+		...options,
+		method: "POST",
+		headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+		body: JSON.stringify(resetAccountRequest),
+	});
+};
+
+export const getAuthResetAccountMutationKey = () => ["authResetAccount"] as const;
+
+export const getAuthResetAccountMutationOptions = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(options?: {
+	mutation?: UseMutationOptions<
+		Awaited<ReturnType<typeof authResetAccount>>,
+		TError,
+		AuthResetAccountMutationVariables,
+		TContext
+	>;
+	request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+	Awaited<ReturnType<typeof authResetAccount>>,
+	TError,
+	AuthResetAccountMutationVariables,
+	TContext
+> => {
+	const mutationKey = getAuthResetAccountMutationKey();
+	const { mutation: mutationOptions, request: requestOptions } = options
+		? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+			? options
+			: { ...options, mutation: { ...options.mutation, mutationKey } }
+		: { mutation: { mutationKey }, request: undefined };
+
+	const mutationFn: MutationFunction<
+		Awaited<ReturnType<typeof authResetAccount>>,
+		AuthResetAccountMutationVariables
+	> = (props) => {
+		const { data } = props ?? {};
+
+		return authResetAccount(data, requestOptions);
+	};
+
+	return { mutationFn, ...mutationOptions };
+};
+
+export type AuthResetAccountMutationResult = NonNullable<
+	Awaited<ReturnType<typeof authResetAccount>>
+>;
+export type AuthResetAccountMutationBody = ResetAccountRequest;
+export type AuthResetAccountMutationError = ErrorType<HTTPValidationError>;
+export type AuthResetAccountMutationVariables = { data: ResetAccountRequest };
+
+/**
+ * @summary Reset Account
+ */
+export const useAuthResetAccount = <TError = ErrorType<HTTPValidationError>, TContext = unknown>(
+	options?: {
+		mutation?: UseMutationOptions<
+			Awaited<ReturnType<typeof authResetAccount>>,
+			TError,
+			AuthResetAccountMutationVariables,
+			TContext
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseMutationResult<
+	Awaited<ReturnType<typeof authResetAccount>>,
+	TError,
+	AuthResetAccountMutationVariables,
+	TContext
+> => {
+	return useMutation(getAuthResetAccountMutationOptions(options), queryClient);
+};
+export const getAuthResetPreviewUrl = () => {
+	return `/api/v1/auth/me/reset-preview`;
+};
+
+/**
+ * What emptying this account would destroy, who takes over a shared book, and what is only left.
+ * @summary Reset Preview
+ */
+export const authResetPreview = async (
+	options?: Parameters<typeof apiFetch>[1],
+): Promise<ResetPreviewResponse> => {
+	return apiFetch<ResetPreviewResponse>(getAuthResetPreviewUrl(), {
+		...options,
+		method: "GET",
+	});
+};
+
+export const getAuthResetPreviewQueryKey = () => {
+	return [`/api/v1/auth/me/reset-preview`] as const;
+};
+
+export const useAuthResetPreviewQueryOptions = <
+	TData = Awaited<ReturnType<typeof authResetPreview>>,
+	TError = ErrorType<HTTPValidationError>,
+>(options?: {
+	query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof authResetPreview>>, TError, TData>>;
+	request?: SecondParameter<typeof apiFetch>;
+}) => {
+	const { query: queryOptions, request: requestOptions } = options ?? {};
+
+	const queryKey = queryOptions?.queryKey ?? getAuthResetPreviewQueryKey();
+
+	const queryFn: QueryFunction<Awaited<ReturnType<typeof authResetPreview>>> = ({ signal }) =>
+		authResetPreview({ signal, ...requestOptions });
+
+	const customOptions = queryDefaults({ queryKey, queryFn, ...queryOptions });
+
+	return customOptions as UseQueryOptions<
+		Awaited<ReturnType<typeof authResetPreview>>,
+		TError,
+		TData
+	> & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type AuthResetPreviewQueryResult = NonNullable<Awaited<ReturnType<typeof authResetPreview>>>;
+export type AuthResetPreviewQueryError = ErrorType<HTTPValidationError>;
+
+export function useAuthResetPreview<
+	TData = Awaited<ReturnType<typeof authResetPreview>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	options: {
+		query: Partial<UseQueryOptions<Awaited<ReturnType<typeof authResetPreview>>, TError, TData>> &
+			Pick<
+				DefinedInitialDataOptions<
+					Awaited<ReturnType<typeof authResetPreview>>,
+					TError,
+					Awaited<ReturnType<typeof authResetPreview>>
+				>,
+				"initialData"
+			>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useAuthResetPreview<
+	TData = Awaited<ReturnType<typeof authResetPreview>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	options?: {
+		query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof authResetPreview>>, TError, TData>> &
+			Pick<
+				UndefinedInitialDataOptions<
+					Awaited<ReturnType<typeof authResetPreview>>,
+					TError,
+					Awaited<ReturnType<typeof authResetPreview>>
+				>,
+				"initialData"
+			>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useAuthResetPreview<
+	TData = Awaited<ReturnType<typeof authResetPreview>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	options?: {
+		query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof authResetPreview>>, TError, TData>>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Reset Preview
+ */
+
+export function useAuthResetPreview<
+	TData = Awaited<ReturnType<typeof authResetPreview>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	options?: {
+		query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof authResetPreview>>, TError, TData>>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+	const queryOptions = useAuthResetPreviewQueryOptions(options);
+
+	const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+		queryKey: DataTag<QueryKey, TData, TError>;
+	};
+
+	return withQueryKey(query, queryOptions.queryKey);
+}
+
 export const getAuthSetUsernameUrl = () => {
 	return `/api/v1/auth/me/username`;
 };

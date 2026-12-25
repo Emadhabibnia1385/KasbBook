@@ -57,13 +57,26 @@ class ActivityService:
 
     @staticmethod
     def _visible(viewer_id: uuid.UUID):
-        """A person's own actions, and everything done in the books they own or administer."""
+        """A person's own actions, and everything done in the books they own or administer.
+
+        What they did in a book they are no longer on is that book's history, not theirs to read: a line
+        carries the amount and the category, and the book itself is closed to them.
+        """
+        mine = select(Membership.book_id).where(
+            Membership.user_id == viewer_id, Membership.is_active.is_(True)
+        )
         managed = select(Membership.book_id).where(
             Membership.user_id == viewer_id,
             Membership.is_active.is_(True),
             Membership.role.in_([Role.OWNER, Role.ADMIN]),
         )
-        return or_(ActivityEvent.user_id == viewer_id, ActivityEvent.book_id.in_(managed))
+        return or_(
+            and_(
+                ActivityEvent.user_id == viewer_id,
+                or_(ActivityEvent.book_id.is_(None), ActivityEvent.book_id.in_(mine)),
+            ),
+            ActivityEvent.book_id.in_(managed),
+        )
 
     def _where(self, viewer_id: uuid.UUID, f: Filters, zone: ZoneInfo) -> list:
         conditions = [self._visible(viewer_id)]

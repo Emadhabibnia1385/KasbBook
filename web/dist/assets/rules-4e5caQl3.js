@@ -1,0 +1,1 @@
+import{_ as e}from"./format--cZyCqiM.js";import{s as t}from"./schemas-D9j60GUQ.js";import{t as n}from"./index-DbvgT0yY.js";var r=t().transform(e).refine(e=>/^\d+(\.\d{1,4})?$/.test(e)&&Number(e)>0,{error:n.transactions.badAmount});export{r as t};

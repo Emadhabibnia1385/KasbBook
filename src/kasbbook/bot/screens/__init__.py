@@ -12,6 +12,10 @@ writing `screens.<name>`.
 # Features build a few buttons of their own next to a screen's, from here.
 from ...adapters.base import Button
 from .account import (
+    RESET_WORD,
+    account_reset,
+    ask_reset_word,
+    confirm_reset,
     PROVIDER_LABELS,
     not_linked,
     merge_confirm,
@@ -240,6 +244,10 @@ __all__ = [
     "confirm_close",
     "ask_close_word",
     "account_closed",
+    "RESET_WORD",
+    "account_reset",
+    "ask_reset_word",
+    "confirm_reset",
     "identity_list",
     "ask_login_destination",
     "ask_login_code",

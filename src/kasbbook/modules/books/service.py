@@ -7,7 +7,7 @@ route may decide what to *show*; only this service decides what is *allowed*.
 from __future__ import annotations
 
 import uuid
-from typing import Optional, Sequence
+from typing import TYPE_CHECKING, List, Optional, Sequence, Tuple
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,6 +19,9 @@ from ..identity.models import AuditEvent
 from ..ledger.models import JournalEntry, JournalLine
 from ..treasury.models import TreasuryAllocation
 from .models import Book, BookType, CostPolicy, Membership, Permission, Role
+
+if TYPE_CHECKING:
+    from ..identity.models import User
 
 
 class BookService:
@@ -420,6 +423,52 @@ class BookService:
         )
         await self.session.flush()
 
+    async def _colleagues(self, book: Book) -> List[Tuple[Membership, "User"]]:
+        """The people other than the owner who would lose this book if it went.
+
+        Colleagues added by name have no account to lose it from, so they are not among them.
+        """
+        from ..identity.models import User
+
+        rows = await self.session.execute(
+            select(Membership, User)
+            .join(User, User.id == Membership.user_id)
+            .where(
+                Membership.book_id == book.id,
+                Membership.is_active.is_(True),
+                Membership.user_id != book.owner_user_id,
+                User.is_placeholder.is_(False),
+            )
+            .order_by(Membership.joined_at, Membership.user_id)
+        )
+        return [(member, person) for member, person in rows]
+
+    async def heir(self, book_id: uuid.UUID) -> Optional["User"]:
+        """Who the book passes to when its owner goes: the highest role, then whoever joined first.
+
+        None when nobody else is on it.
+        """
+        order = list(Role)
+        colleagues = await self._colleagues(await self.get_book(book_id))
+        if not colleagues:
+            return None
+        # They come oldest first, and `min` keeps the first of equals.
+        _, person = min(colleagues, key=lambda row: order.index(row[0].role))
+        return person
+
+    async def leave_book(self, user_id: uuid.UUID, book_id: uuid.UUID) -> None:
+        """Take yourself off a book. What you recorded in it stays, as it does when you are removed."""
+        member = await self.membership(book_id, user_id)
+        if member is None or not member.is_active:
+            raise NotFound("membership")
+        if member.role is Role.OWNER:
+            raise ValidationError("the owner cannot be removed from their own book")
+
+        member.is_active = False
+        await self._end_shares(book_id, user_id)
+        self.session.add(AuditEvent(user_id=user_id, action="member.left", subject=str(book_id)))
+        await self.session.flush()
+
     async def _end_shares(self, book_id: uuid.UUID, user_id: uuid.UUID) -> None:
         """Someone taken off the book stops taking a share from today; what they were paid stays.
 
@@ -472,15 +521,7 @@ class BookService:
         if book.owner_user_id != actor_user_id:
             raise PermissionDenied("only the owner may delete a book")
 
-        from ..identity.models import User
-
-        # Colleagues added by name have no account to lose the book from, so they never block it.
-        others = [
-            m
-            for m in await self.members(book_id)
-            if m.user_id != actor_user_id
-            and not (await self.session.get(User, m.user_id)).is_placeholder
-        ]
+        others = await self._colleagues(book)
         if others:
             raise ValidationError(
                 f"این دفتر {len(others)} عضو دیگر دارد. اول آن‌ها را حذف کن "
